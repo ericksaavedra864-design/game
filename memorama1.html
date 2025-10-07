@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Game para App Inventor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+        
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .card {
+            aspect-ratio: 1/1;
+            background-color: #3498db;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .card.flipped {
+            background-color: white;
+            color: black;
+        }
+        
+        .card.matched {
+            visibility: hidden;
+        }
+        
+        button {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        @media (max-width: 480px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .game-board {
+                gap: 5px;
+            }
+            
+            .card {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Memory Game</h1>
+        
+        <div class="game-info">
+            <div>Movimientos: <span id="moves">0</span></div>
+            <div>Tiempo: <span id="timer">0</span>s</div>
+        </div>
+        
+        <div class="game-board" id="board"></div>
+        
+        <button id="restart">Reiniciar Juego</button>
+    </div>
+
+    <script>
+        // Variables del juego
+        let moves = 0;
+        let timer = 0;
+        let timerInterval;
+        let firstCard = null;
+        let secondCard = null;
+        let lockBoard = false;
+        let matchedPairs = 0;
+        
+        // Símbolos para las cartas (emojis)
+        const symbols = ['🍎', '🍌', '🍒', '🍇', '🍊', '🍓', '🥝', '🍉'];
+        
+        // Inicializar el juego
+        function initGame() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            // Reiniciar variables
+            moves = 0;
+            timer = 0;
+            matchedPairs = 0;
+            document.getElementById('moves').textContent = moves;
+            document.getElementById('timer').textContent = timer;
+            
+            // Detener temporizador anterior si existe
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            
+            // Crear pares de cartas
+            let cards = [...symbols, ...symbols];
+            
+            // Barajar cartas
+            shuffleArray(cards);
+            
+            // Crear elementos de cartas
+            cards.forEach((symbol, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.textContent = '?';
+                card.dataset.symbol = symbol;
+                card.dataset.index = index;
+                card.addEventListener('click', flipCard);
+                board.appendChild(card);
+            });
+            
+            // Iniciar temporizador
+            timerInterval = setInterval(() => {
+                timer++;
+                document.getElementById('timer').textContent = timer;
+            }, 1000);
+        }
+        
+        // Barajar array (algoritmo Fisher-Yates)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // Voltear carta
+        function flipCard() {
+            if (lockBoard) return;
+            if (this === firstCard) return;
+            
+            this.textContent = this.dataset.symbol;
+            this.classList.add('flipped');
+            
+            if (!firstCard) {
+                // Primera carta volteada
+                firstCard = this;
+                return;
+            }
+            
+            // Segunda carta volteada
+            secondCard = this;
+            moves++;
+            document.getElementById('moves').textContent = moves;
+            
+            checkForMatch();
+        }
+        
+        // Verificar si las cartas coinciden
+        function checkForMatch() {
+            const isMatch = firstCard.dataset.symbol === secondCard.dataset.symbol;
+            
+            if (isMatch) {
+                disableCards();
+                matchedPairs++;
+                
+                // Verificar si todas las parejas están encontradas
+                if (matchedPairs === symbols.length) {
+                    setTimeout(() => {
+                        alert(`¡Felicidades! Completaste el juego en ${moves} movimientos y ${timer} segundos.`);
+                        clearInterval(timerInterval);
+                    }, 500);
+                }
+            } else {
+                unflipCards();
+            }
+        }
+        
+        // Deshabilitar cartas coincidentes
+        function disableCards() {
+            firstCard.removeEventListener('click', flipCard);
+            secondCard.removeEventListener('click', flipCard);
+            
+            setTimeout(() => {
+                firstCard.classList.add('matched');
+                secondCard.classList.add('matched');
+                resetBoard();
+            }, 500);
+        }
+        
+        // Volver a voltear cartas que no coinciden
+        function unflipCards() {
+            lockBoard = true;
+            
+            setTimeout(() => {
+                firstCard.textContent = '?';
+                secondCard.textContent = '?';
+                firstCard.classList.remove('flipped');
+                secondCard.classList.remove('flipped');
+                
+                resetBoard();
+            }, 1000);
+        }
+        
+        // Reiniciar el tablero
+        function resetBoard() {
+            [firstCard, secondCard] = [null, null];
+            lockBoard = false;
+        }
+        
+        // Evento para el botón de reinicio
+        document.getElementById('restart').addEventListener('click', initGame);
+        
+        // Inicializar el juego al cargar
+        window.onload = initGame;
+    </script>
+</body>
+</html>
